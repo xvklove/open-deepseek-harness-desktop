@@ -77,6 +77,55 @@ function userTexts(agent: Agent): string[] {
 }
 
 describe('agent loop', () => {
+  it('allows 100 steps with tools and retries, blocks 101, and resets for each agent turn', async () => {
+    const adapter = new MockAdapter([
+      ...Array.from({ length: 99 }, (_, index) => toolCallResponse(`limit-${index}`, 'echo', { text: 'continue' })),
+      [{ type: 'finish', reason: { kind: 'error', failure: { message: 'retry once', code: 'SERVER' } } }],
+      toolCallResponse('limit-100', 'echo', { text: 'last allowed tool' }),
+      textResponse('new turn'),
+      textResponse('other agent'),
+    ])
+    const ctx = await harness(adapter)
+    try {
+      let tools = 0
+      ctx.tools.register(defineContentToolFixture({
+        name: 'echo', description: 'echo back', parameters: { text: { type: 'string' } },
+        async execute(args) {
+          tools += 1
+          return [{ type: 'text', text: args.text }]
+        },
+      }))
+      ctx.on('agent/request-error', async () => ({ kind: 'retry' as const }))
+      const agent = await ctx.agentLoop.create(SessionId('minis-limit'), { provider: 'mock', model: 'mock' })
+      const firstIdle = waitForIdle(ctx, agent)
+      send(agent, 'continue using tools')
+      await firstIdle
+      const events = agent.session.snapshotEvents()
+      const steps = events.flatMap(event => event.type === 'step/start' ? [event.data.step] : [])
+      expect(steps).toEqual(Array.from({ length: 100 }, (_, index) => index + 1))
+      expect(tools).toBe(100)
+      expect(adapter.requests).toHaveLength(101)
+      expect(events.filter(event => event.type === 'tool/result')).toHaveLength(100)
+      expect(events.findLast(event => event.type === 'turn/end')).toMatchObject({ data: { turn: 1, reason: { kind: 'blocked' } } })
+
+      const secondIdle = waitForIdle(ctx, agent)
+      send(agent, 'start another turn')
+      await secondIdle
+      expect(agent.session.snapshotEvents().findLast(event => event.type === 'step/start'))
+        .toMatchObject({ data: { turn: 2, step: 1 } })
+      expect(adapter.requests).toHaveLength(102)
+      const other = await ctx.agentLoop.create(SessionId('minis-other'), { provider: 'mock', model: 'mock' })
+      const otherIdle = waitForIdle(ctx, other)
+      send(other, 'independent budget')
+      await otherIdle
+      expect(other.session.snapshotEvents().findLast(event => event.type === 'step/start'))
+        .toMatchObject({ data: { turn: 1, step: 1 } })
+      expect(adapter.requests).toHaveLength(103)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('publishes one dense live attempt and commits one v2 message with the exact embedded stream', async () => {
     const ctx = await harness(new MockAdapter([textResponse('live')]))
     const agent = await ctx.agentLoop.create(SessionId('live-assistant-attempt'), {

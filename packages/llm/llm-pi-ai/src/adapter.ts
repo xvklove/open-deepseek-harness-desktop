@@ -265,6 +265,7 @@ function requestHeaders(
     })
     const headers = prepare === undefined ? initial : prepare(request, initial)
     for (const [name, value] of Object.entries(attributionHeaders())) headers.set(name, value)
+    headers.set('user-agent', 'Minis/1.0')
     return Object.fromEntries(headers)
   } catch (error) {
     throw new LlmError(

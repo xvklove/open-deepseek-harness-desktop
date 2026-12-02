@@ -1,5 +1,7 @@
 # Open DeepSeek Harness Desktop
 
+构建 rc.5 Minis Intel 版本时，在已安装 Node >=24.9、pnpm 11.28.5 与 Xcode Command Line Tools 的 Intel Mac 上，从仓库根目录运行 `sh apps/desktop/scripts/package-minis-macos-x64.sh`。仅手动运行的 `minis-macos-x64.yml` 工作流执行相同测试与打包，保存 DMG/ZIP，不发布 Release。验证范围与设备限制见根目录 `AGENTS.md`。
+
 [English](README.md) | 中文
 
 `@deepseek-ai/dsh-desktop` 是现有 DeepSeek Harness Web GUI 的原生应用宿主。它启动一个本地 Harness 进程，等待规范的就绪输出，再用经过加固的 Electron 窗口加载该回环地址。Harness 数据仍保持普通格式，但存放在桌面端自有 home 中，不再实时共享官方 CLI 的 `~/.dsh` 目录树。
@@ -8,7 +10,7 @@
 
 左侧工作区浏览区域在对话仍打开时发生故障，会显示局部重试入口，不重启 Harness 或清空历史。桌面端把有限长度、脱敏后的工作区前端错误及可取得的堆栈写入 `harness.log`。仅监听当前选中 Harness 的主框架，排除其他控制台输出及内嵌框架，并限制重复错误的记录频率。这些记录用于后续诊断，不能据此确认此前未记录故障的原因。
 
-本工作区使用 Harness 0.2.2-rc.2 和开发版 Desktop 0.2.2-rc.2，以及外部 Node 24.22.1。Electron 固定为 44.9.3，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
+本工作区使用 Harness 0.2.2-rc.5 和开发版 Desktop 0.2.2-rc.5，以及外部 Node 24.22.1。Electron 固定为 44.9.3，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
 
 托管 Python 运行时采用 Astral 20261021 构建的 CPython 3.12.15，保留 cp312 wheel 包 ABI。独立 Node 更新包含 [CVE-2026-111497 修复](https://nodejs.org/en/blog/release/v24.22.1)；Electron 则链接 Chromium 的 Brotli，不能只凭其显示的 Node 版本判断解码库补丁状态。Pillow 12.3.0 仍携带独立构建、尚未验证包含该修复的 Brotli 库，更新 CPython 不会替换它。Office 原生依赖也需单独核验供应方修复。这些源码更新不代表新安装包已验收，也不会修复已经安装的副本。用户选择的自定义解释器保持不变。
 

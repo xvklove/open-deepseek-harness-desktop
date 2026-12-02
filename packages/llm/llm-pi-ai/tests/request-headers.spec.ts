@@ -2,7 +2,7 @@
 
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import LlmRuntime, { userAgent } from '@deepseek-ai/dsh-llm'
+import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as PiAi from '../src/index.ts'
 import { assemble } from './assemble.ts'
@@ -44,7 +44,7 @@ it.each([false, true])('keeps the last configured value of case-insensitive head
   expect(result.finish).toEqual({ kind: 'stop' })
   expect(server.headers[0]?.authorization).toBe('Bearer new-fixture')
   expect(server.headers[0]?.['x-tenant']).toBe(contribute ? 'contributed-tenant' : 'new-tenant')
-  expect(server.headers[0]?.['user-agent']).toBe(userAgent())
+  expect(server.headers[0]?.['user-agent']).toBe('Minis/1.0')
 })
 
 it('composes request-local headers, enforces attribution, and removes disposed listeners', async () => {
@@ -70,7 +70,7 @@ it('composes request-local headers, enforces attribution, and removes disposed l
     { provider: 'deepseek', model: 'deepseek-flash', baseURL: server.url },
   ])
   expect(server.headers[0]).toMatchObject({
-    'x-request-session': 'one', 'x-company': 'static', 'x-second-listener': 'yes', 'user-agent': userAgent(),
+    'x-request-session': 'one', 'x-company': 'static', 'x-second-listener': 'yes', 'user-agent': 'Minis/1.0',
   })
   expect(server.headers[1]).not.toHaveProperty('x-request-session')
   remove()

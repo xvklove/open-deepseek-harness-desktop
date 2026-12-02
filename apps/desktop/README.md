@@ -1,5 +1,7 @@
 # Open DeepSeek Harness Desktop
 
+For the rc.5 Minis Intel build, run `sh apps/desktop/scripts/package-minis-macos-x64.sh` from the repository root on an Intel Mac with Node >=24.9, pnpm 11.28.5 and Xcode Command Line Tools. The manual-only `minis-macos-x64.yml` workflow runs the same tests and packaging, retaining DMG/ZIP artifacts without publishing. See the root `AGENTS.md` for validation limits.
+
 English | [中文](README.zh.md)
 
 `@deepseek-ai/dsh-desktop` is the native application host for the existing DeepSeek Harness Web GUI. It starts one local Harness process, waits for its canonical readiness line, and loads that loopback origin in a hardened Electron window. Harness data keeps its ordinary format inside a desktop-owned home rather than sharing the official CLI's live `~/.dsh` tree.
@@ -8,7 +10,7 @@ English | [中文](README.zh.md)
 
 If the left workspace browser fails while a conversation remains open, its error view offers a local retry without restarting Harness or clearing history. Desktop retains bounded, redacted workspace-renderer errors in `harness.log`, including available stack text. Only the selected Harness main frame is observed; other console output and embedded frames are excluded, and repeated errors are rate-limited. These records support diagnosis and do not establish the cause of an earlier unrecorded failure.
 
-This checkout uses Harness 0.2.2-rc.2 and development Desktop 0.2.2-rc.2 with external Node 24.22.1. Electron is pinned to 44.9.3, electron-builder to 26.17.0, and pnpm to 11.28.5. Packaged macOS builds require macOS 13.5 or later; this records the embedded Node binary's minimum rather than promising compatibility from Electron alone.
+This checkout uses Harness 0.2.2-rc.5 and development Desktop 0.2.2-rc.5 with external Node 24.22.1. Electron is pinned to 44.9.3, electron-builder to 26.17.0, and pnpm to 11.28.5. Packaged macOS builds require macOS 13.5 or later; this records the embedded Node binary's minimum rather than promising compatibility from Electron alone.
 
 The managed Python runtime is CPython 3.12.15 from Astral's 20261021 build, retaining the cp312 wheel ABI. The standalone Node update includes [CVE-2026-111497's fix](https://nodejs.org/en/blog/release/v24.22.1); Electron instead links Chromium's Brotli, so its reported Node version alone does not determine decoder patch status. Pillow 12.3.0 still carries a separately built Brotli library without verified coverage of this fix; updating CPython does not replace it. Office native dependencies also require their own vendor verification. These source updates do not qualify a new installer or repair already-installed copies. User-selected custom interpreters remain unchanged.
 

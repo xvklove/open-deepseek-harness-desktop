@@ -328,6 +328,8 @@ export class AgentLoop extends Service implements AgentFactory {
   protected async [Service.init](): Promise<void> {
     const ctx = this.runtime.ctx
     const ownership = this.ownership
+    // The loop supplies a one-based, turn-local step; retries stay inside it.
+    ctx.on('agent/pre-step', async ({ step }, next) => step > 100 ? { kind: 'reject' } : next())
     // Agent projections remain readable until teardown finishes.
     ctx.effect(() => () => ownership.dispose(), 'agentLoop.transactions()')
     this.modelProjectionHandle = await ctx.sessionProjections.register(modelSelectionProjectionDefinition)

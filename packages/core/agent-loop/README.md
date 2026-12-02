@@ -72,6 +72,8 @@ Every inbox mutation commits one normalized `agent/inbox/spliced` event. The pro
 
 ### What a step does
 
+This rc.5 Minis build admits steps 1–100 for each agent turn and rejects a proposed step 101 through `agent/pre-step`, ending the turn as `blocked`. The loop's turn-local step number resets for the next turn; agents have independent budgets. A step includes its entire tool batch. Transport retries stay within that step, so the limit bounds model steps, not HTTP attempts. Rejection uses the existing pre-step input-discard semantics.
+
 Each step sends the session's derived history — with the latest non-empty `system/message` node as the effective prompt, or no system messages when the rendered prompt is empty — and its visible tool schemas; the model's tool calls run through the guarded tool pipeline and every accepted fact is appended to the session log before the next step derives from it. The loop passes the complete raw call batch to `ctx.tools.execute()`; built-in executors preserve model-order results and exclusive barriers. Cancellation is cooperative: `agent.cancel()` aborts the current activity and, unless `keepInbox` is set, clears pending work; a cancelled stream finalizes the text already delivered to the user.
 
 -----

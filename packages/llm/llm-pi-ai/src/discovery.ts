@@ -379,6 +379,7 @@ export async function discoverModels(
       headers.set('authorization', `Bearer ${apiKey}`)
     }
     for (const [name, value] of Object.entries(attributionHeaders())) headers.set(name, value)
+    headers.set('user-agent', 'Minis/1.0')
     response = await fetch(url, {
       method: 'GET',
       headers,
