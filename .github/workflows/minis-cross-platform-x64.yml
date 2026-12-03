@@ -1,0 +1,146 @@
+name: Minis rc.5 cross-platform x64 packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minis-cross-platform-x64-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PRIMARY_NODE_VERSION: '24.22.1'
+  DSH_TELEMETRY_DISABLED: '1'
+  DSH_BUNDLED_PLUGINS_REFRESH: '0'
+  PNPM_CONFIG_REGISTRY: https://registry.npmjs.org
+  NO_PROXY: 127.0.0.1,localhost,::1
+
+jobs:
+  macos-x64:
+    name: Minis rc.5 macOS x64
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require the rc.5 base and matching manifests
+        run: |
+          git merge-base --is-ancestor origin/integrate/minis-rc.5-mac-x64 HEAD
+          node -e 'const fs=require("node:fs"); for (const file of ["package.json","apps/desktop/package.json"]) { const version=JSON.parse(fs.readFileSync(file,"utf8")).version; if (version !== "0.2.2-rc.5") throw new Error(`${file}: expected 0.2.2-rc.5, received ${version}`); }'
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          architecture: x64
+          cache: pnpm
+
+      - name: Require the Minis recovery archive in the verified snapshot
+        run: node -e 'const fs=require("node:fs"); const pkg=JSON.parse(fs.readFileSync("apps/desktop/plugins/minis-turn-recovery/package.json","utf8")); const manifest=JSON.parse(fs.readFileSync("apps/desktop/bundled-plugins/manifest.json","utf8")); const entry=manifest.plugins.find(item=>item.packageName===pkg.name&&item.version===pkg.version); if(!entry||!entry.archive||!entry.integrity?.startsWith("sha512-")||!fs.existsSync(`apps/desktop/bundled-plugins/${entry.archive}`)) throw new Error("Minis recovery archive is absent from the integrity-pinned bundled-plugin snapshot");'
+
+      - name: Test and build native macOS x64 packages
+        run: sh apps/desktop/scripts/package-minis-macos-x64.sh
+
+      - name: Test Minis recovery against packaged macOS runtime
+        run: |
+          set -euo pipefail
+          temporary_directory="$(mktemp -d)"
+          trap 'rm -rf "$temporary_directory"' EXIT
+          tar -xf .artifacts/desktop-runtime-darwin-x64.tar -C "$temporary_directory"
+          runtime_root="$temporary_directory/desktop-runtime-darwin-x64"
+          runtime_node="$runtime_root/package-runtime/bin/node"
+          test -x "$runtime_node"
+          DSH_INSTALL_DIR="$runtime_root" DSH_NODE_EXECUTABLE="$runtime_node" \
+            "$runtime_node" --test \
+            apps/desktop/plugins/minis-turn-recovery/test.mjs \
+            apps/desktop/plugins/minis-turn-recovery/runtime.test.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minis-0.2.2-rc.5-macos-x64-${{ github.sha }}
+          path: |
+            .artifacts/desktop-macos/DeepSeek-Harness-macos-x64.dmg
+            .artifacts/desktop-macos/DeepSeek-Harness-macos-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: '0'
+
+  windows-x64:
+    name: Minis rc.5 Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          architecture: x64
+          cache: pnpm
+
+      - name: Test and build native Windows x64 packages
+        shell: pwsh
+        run: ./apps/desktop/scripts/package-minis-windows-x64.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minis-0.2.2-rc.5-windows-x64-${{ github.sha }}
+          path: |
+            .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe
+            .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: '0'
+
+  checksums:
+    name: Cross-platform package checksums
+    needs: [macos-x64, windows-x64]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: minis-0.2.2-rc.5-macos-x64-${{ github.sha }}
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: minis-0.2.2-rc.5-windows-x64-${{ github.sha }}
+          path: dist
+
+      - name: Verify the exact four installers and write checksums
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          expected=(
+            DeepSeek-Harness-macos-x64.dmg
+            DeepSeek-Harness-macos-x64.zip
+            DeepSeek-Harness-windows-x64.exe
+            DeepSeek-Harness-windows-x64.zip
+          )
+          for file in "${expected[@]}"; do
+            test -s "$file"
+          done
+          actual="$(find . -maxdepth 1 -type f -printf '%f\n' | sort)"
+          expected_sorted="$(printf '%s\n' "${expected[@]}" | sort)"
+          test "$actual" = "$expected_sorted"
+          sha256sum "${expected[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minis-0.2.2-rc.5-cross-platform-x64-${{ github.sha }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: '0'

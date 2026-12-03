@@ -2,13 +2,7 @@
 
 ## Minis rc.5 Intel Mac integration
 
-Base: `a87aff985d1c00bafa4eb0bcb884e5ff5dafbe2e` from `https://github.com/xvklove/open-deepseek-harness-desktop`, version `0.2.2-rc.5`. Work on `integrate/minis-rc.5-mac-x64`; do not substitute master alpha sources. Only requested runtime changes are exact pi-ai `User-Agent: Minis/1.0` and a per-agent, per-turn 100-step pre-step gate. Existing credentials and provider UI remain the configuration source.
-
-On an Intel Mac, install Xcode Command Line Tools, Node >=24.9 (CI uses 24.22.1) and pnpm 11.28.5. From the repository root run `sh apps/desktop/scripts/package-minis-macos-x64.sh`. It installs the locked dependencies, runs focused loop/pi-ai tests, invokes the existing community Desktop source build and x64 runtime packaging, runs build checks and macOS contract/package smokes, and reports installer sizes. Outputs are `.artifacts/desktop-macos/DeepSeek-Harness-macos-x64.dmg` and `.artifacts/desktop-macos/DeepSeek-Harness-macos-x64.zip`. Existing ad-hoc signing is used; these are not Developer ID notarized installers.
-
-The manual-only `.github/workflows/minis-macos-x64.yml` performs the same build on `macos-15-intel` and uploads artifacts without a Release or publishing. Select the integration branch only after the user authorizes pushing it. It checks rc.5 ancestry and manifest version; it has not been dispatched. The older `macos-intel-package.yml` references CI scripts absent at this base; use the new workflow for this integration.
-
-The iOS editing host has no Node, pnpm, xcrun or macOS runtime. Shell syntax and source review can run here; Vitest, TypeScript builds, actual header/turn behavior, desktop smokes, and DMG/ZIP generation require a Mac or macOS CI. Never report those as passed from this host. Apelin's iOS deb builder is not the macOS packaging path. The boundary regression in `packages/core/agent-loop/tests/loop.spec.ts` covers 100 admitted steps, rejection of 101, the final tool result, a retry at step 100, a fresh turn and another agent. pi-ai request-header and Loader tests assert the literal UA on HTTP requests.
+`origin/integrate/minis-rc.5-mac-x64` is the `0.2.2-rc.5` baseline. Follow the [Desktop package guide](apps/desktop/README.md#desktop-packages) for Minis, recovery, REA and native qualification. Preserve credentials and explicit overrides; exclude master alpha. Commit, push or dispatch only on user request.
 
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 

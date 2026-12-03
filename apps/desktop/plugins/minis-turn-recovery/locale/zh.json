@@ -1,0 +1,1 @@
+{"meta":{"title":"Minis 长会话恢复","description":"启用原生压缩与 /compact；Minis 历史达到 80 条模型回复时提前压缩，遇到 session_turn_limit_exceeded 时仅在持久化压缩成功后重试一次。普通请求沿用原始流和会话标识；长历史摘要单独转换，原始日志保留。1.0.2 分发版携带未改动的 1.0.1 恢复逻辑。"}}

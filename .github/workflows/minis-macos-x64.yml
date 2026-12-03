@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Require the rc.5 integration history
-        run: git merge-base --is-ancestor a87aff985d1c00bafa4eb0bcb884e5ff5dafbe2e HEAD
+        run: git merge-base --is-ancestor origin/integrate/minis-rc.5-mac-x64 HEAD
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:

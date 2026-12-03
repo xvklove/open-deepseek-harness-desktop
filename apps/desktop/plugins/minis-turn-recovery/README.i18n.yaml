@@ -1,0 +1,46 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write apps/desktop/plugins/minis-turn-recovery/README.md
+/:
+  en: 80319224d6a3a24e
+  zh: b1f48ee91b5ea8d7
+/minis-conversation-recovery:
+  en: 26b4539b7969104d
+  zh: f6ca928eb860cee6
+/minis-conversation-recovery/summary:
+  en: 1c84c4ca8b2f37a2
+  zh: 02560e052516616a
+/minis-conversation-recovery/table-of-contents:
+  en: 082647dfe4ec199f
+  zh: 54f96eb1dea3ac1f
+/minis-conversation-recovery/install-and-use:
+  en: 316d53af82140649
+  zh: c2a9f0e93124e078
+/minis-conversation-recovery/install-and-use/build-a-local-npm-archive:
+  en: f9f3470cbf1fd3f8
+  zh: 6159f8bb9b3e4def
+/minis-conversation-recovery/install-and-use/default-route-and-model:
+  en: e56f1bd6c5d26db0
+  zh: 35e4ddb26e4a1a4e
+/minis-conversation-recovery/install-and-use/recovery-behavior:
+  en: 847ed4e82c673032
+  zh: a5968f70f75090ed
+/minis-conversation-recovery/install-and-use/roll-back:
+  en: cb6162471edb0df7
+  zh: b5c7871b194f2e97
+/minis-conversation-recovery/understand-the-implementation:
+  en: 1a65c99f35c44a34
+  zh: 65ab604faa16200c
+/minis-conversation-recovery/further-exploration:
+  en: 69b7010aeb62019d
+  zh: 91f958b346d34e06
+/minis-conversation-recovery/model-experience:
+  en: 180e931845a24446
+  zh: 5d3c0c8a3a89649b
+/minis-conversation-recovery/known-limitations-and-deferred-work:
+  en: aa3e1011ce28c4dd
+  zh: 90c414deb5c194f8
+/minis-conversation-recovery/known-limitations-and-deferred-work/dev-note:
+  en: cdb810d062576e5e
+  zh: 61244c5f7fcddca1

@@ -1,0 +1,14 @@
+{
+  "name": "@local/minis-turn-recovery",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "description": "Recover minis session turn limits while preserving ordinary prepared streams and upstream session identity.",
+  "exports": {
+    ".": "./recovery-v1.0.1.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "recovery-v1.0.1.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "README.zh.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

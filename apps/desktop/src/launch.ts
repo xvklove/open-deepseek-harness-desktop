@@ -191,7 +191,10 @@ export function resolveHarnessInvocation(
     command,
     args: ['--expose-internals', harnessBin, ...invocationArgs],
   }
-  const launchEnvironment: NodeJS.ProcessEnv = {}
+  const launchEnvironment: NodeJS.ProcessEnv = {
+    REA_MCP_TOOL_CATALOG_PROFILE: environmentEntries(environment, 'REA_MCP_TOOL_CATALOG_PROFILE', process.platform)[0]?.[1]
+      ?? 'hot-cold',
+  }
   if (environment.DSH_HOME !== undefined && environment.DSH_HOME.trim() !== '') {
     launchEnvironment.DSH_HOME = environment.DSH_HOME
   }

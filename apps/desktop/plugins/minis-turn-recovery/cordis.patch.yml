@@ -1,0 +1,28 @@
+- id: compaction-basic
+  disabled: false
+- id: command-compact
+  disabled: false
+- id: llm-pi-ai
+  config:
+    providers:
+      minis:
+        displayName: Minis
+        api: openai-responses
+        baseURL: https://api.xingchiapi.com/v1
+        apiKeyEnv: MINIS_API_KEY
+        headers:
+          User-Agent: Minis/1.0
+        models:
+          - id: gpt-6.1-sol
+            name: gpt-6.1-sol
+            maxTokens: 131072
+- id: agent-default-model
+  config:
+    provider: minis
+    model: gpt-6.1-sol
+- insert:
+    - id: minis-turn-recovery
+      name: '@local/minis-turn-recovery'
+      config:
+        provider: minis
+        compactAtAssistantTurns: 80

@@ -1,0 +1,1 @@
+{"meta":{"title":"Minis conversation recovery","description":"Enables native compaction and /compact. Compacts Minis history at 80 assistant replies and retries session_turn_limit_exceeded once after durable compaction. Preserves ordinary prepared streams, upstream session identity and original logs. The 1.0.2 distribution carries the unchanged 1.0.1 recovery logic."}}

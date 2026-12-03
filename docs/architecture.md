@@ -80,7 +80,7 @@ AgentLoop rolls back failed initialization and awaits serial `agent/created` bef
 
 ## Turn flow
 
-A **step** is one model request plus the tools it calls. A **turn** is zero or more steps: it opens before its first input is claimed and closes once nothing is owed.
+A **step** is one model request plus the tools it calls. A **turn** is zero or more steps: it opens before its first input is claimed and closes once nothing is owed. Agents admit at most 100 steps per turn; retries reuse steps. The limit closes turns blocked before another pre-step.
 
 ```text
 turn/start

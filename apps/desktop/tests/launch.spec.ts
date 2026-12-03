@@ -34,7 +34,18 @@ describe('desktop Harness launch', () => {
     })).toEqual({
       command: '/opt/node/bin/node',
       args: ['--expose-internals', harnessBin, 'web', '--host', '127.0.0.1', '--port', '0', '--no-open'],
+      environment: { REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold' },
     })
+  })
+
+  it('preserves an explicitly selected REA catalog without changing the parent environment', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-desktop-rea-catalog-'))
+    const harnessBin = join(root, 'bin.js')
+    writeFileSync(harnessBin, '')
+    const original = process.env.REA_MCP_TOOL_CATALOG_PROFILE
+    expect(resolveHarnessLaunch({ REA_MCP_TOOL_CATALOG_PROFILE: 'full' }, { harnessBin }).environment)
+      .toEqual({ REA_MCP_TOOL_CATALOG_PROFILE: 'full' })
+    expect(process.env.REA_MCP_TOOL_CATALOG_PROFILE).toBe(original)
   })
 
   it('fails before spawning when the Harness launcher is absent', () => {
@@ -58,7 +69,7 @@ describe('desktop Harness launch', () => {
     writeFileSync(harnessBin, '')
     expect(resolveHarnessInvocation({ DSH_HOME: '/desktop/dsh-home' }, ['plugin', '--profile', 'web', 'add', 'x'], {
       harnessBin,
-    }).environment).toEqual({ DSH_HOME: '/desktop/dsh-home' })
+    }).environment).toEqual({ DSH_HOME: '/desktop/dsh-home', REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold' })
   })
 
   it('forwards only desktop-owned snapshot, bundled-plugin, and proxy metadata', () => {
@@ -80,6 +91,7 @@ describe('desktop Harness launch', () => {
     }, ['plugin', '--profile', 'web', 'snapshot', 'begin-startup-seed'], {
       harnessBin,
     }).environment).toEqual({
+      REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold',
       DSH_HOME: '/desktop/dsh-home',
       DSH_DESKTOP_APPLICATION_VERSION: '0.1.2-alpha.4',
       DSH_DESKTOP_PNPM_VERSION: '11.28.5',
@@ -103,6 +115,7 @@ describe('desktop Harness launch', () => {
     })).toEqual({
       command: 'C:\\Program Files\\DeepSeek Harness\\resources\\runtime\\win32-x64\\node.exe',
       args: ['--expose-internals', harnessBin, 'web', '--host', '127.0.0.1', '--port', '0', '--no-open'],
+      environment: { REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold' },
     })
   })
 
@@ -119,6 +132,7 @@ describe('desktop Harness launch', () => {
       command: '/runtime/bin/node',
       args: ['--expose-internals', harnessBin, 'web', '--host', '127.0.0.1', '--port', '0', '--no-open'],
       environment: {
+        REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold',
         DSH_PNPM_BIN: '/runtime/bin/pnpm',
         PATH: `/runtime/bin${process.platform === 'win32' ? ';' : ':'}/usr/bin:/bin`,
       },
@@ -191,6 +205,6 @@ describe('desktop Harness launch', () => {
       harnessBin,
       nodeCommand: 'C:\\Program Files\\DeepSeek Harness\\resources\\runtime\\win32-x64\\node.exe',
       packageManagerBin: pnpmEntry,
-    }).environment).toEqual({ DSH_PNPM_BIN: pnpmEntry })
+    }).environment).toEqual({ DSH_PNPM_BIN: pnpmEntry, REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold' })
   })
 })

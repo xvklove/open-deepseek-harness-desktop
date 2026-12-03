@@ -130,6 +130,16 @@
       "integrity": "sha512-PpFxdMc8WwM1K8Lebhcr/Sqj6kpdfb0YbAFczOAnc7H0YS3JFXQ/7vCsSO7Z2IUsM4QsfocwyafRJG7O1QxmZA=="
     },
     {
+      "seedId": "minis-turn-recovery",
+      "packageName": "@local/minis-turn-recovery",
+      "version": "1.0.2",
+      "profile": "web",
+      "installPolicy": "startup",
+      "refreshPolicy": "pinned",
+      "archive": "local-minis-turn-recovery-1.0.2.tgz",
+      "integrity": "sha512-jnd3e0CLv76EFYW1wjBWRRg9e8YWMInVQ42TjioXPrAL81CpRZKCXjWy3DGv52pSXdr3Mhpa6CwcJ0a/7PmgZw=="
+    },
+    {
       "seedId": "diagnostic-dsh-font",
       "packageName": "dsh-font",
       "version": "1.1.0",

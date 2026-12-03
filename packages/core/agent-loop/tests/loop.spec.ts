@@ -89,7 +89,7 @@ describe('agent loop', () => {
     try {
       let tools = 0
       ctx.tools.register(defineContentToolFixture({
-        name: 'echo', description: 'echo back', parameters: { text: { type: 'string' } },
+        name: 'echo', description: 'echo back', parameters: { text: { type: 'string', required: true } },
         async execute(args) {
           tools += 1
           return [{ type: 'text', text: args.text }]
