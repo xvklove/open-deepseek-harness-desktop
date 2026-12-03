@@ -1,61 +1,73 @@
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+/** Desktop package workflows build the selected repository ref on native runners. */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import yaml from 'js-yaml'
 import { expect, it } from 'vitest'
 
-it.each(['macos', 'windows'])('%s packaging accepts test branches but preserves production and tag restrictions', (platform) => {
-  const workflow = yaml.load(readFileSync(resolve(import.meta.dirname, `../.github/workflows/${platform}-package.yml`), 'utf8')) as {
-    jobs: { package: { steps: Array<{ name?: string; run?: string }> } }
+interface Workflow {
+  on: { workflow_dispatch?: unknown; push?: { branches: string[]; paths: string[] } }
+  permissions: Record<string, string>
+  jobs: Record<string, {
+    if?: string
+    'runs-on': string
+    steps: Array<{
+      name?: string
+      if?: string
+      uses?: string
+      run?: string
+      shell?: string
+      with?: Record<string, string | number | boolean>
+    }>
+  }>
+}
+
+const root = resolve(import.meta.dirname, '..')
+const community = yaml.load(readFileSync(resolve(root, '.github/workflows/desktop-packages.yml'), 'utf8')) as Workflow
+const minis = yaml.load(readFileSync(resolve(root, '.github/workflows/minis-cross-platform-x64.yml'), 'utf8')) as Workflow
+
+it.each(['macos', 'windows'])('%s packaging checks out the selected manual workflow ref', (platform) => {
+  expect(Object.keys(community.on)).toEqual(['workflow_dispatch'])
+  const checkout = community.jobs[platform]!.steps.find(step => step.uses?.startsWith('actions/checkout@'))!
+  expect(checkout).toBeDefined()
+  expect(checkout.with?.ref).toBeUndefined()
+  expect(checkout.with?.['persist-credentials']).toBe(false)
+})
+
+it('limits automatic Minis qualification to pushes of the integration workflow', () => {
+  expect(minis.on).toHaveProperty('workflow_dispatch')
+  expect(minis.on.push).toEqual({
+    branches: ['integrate/minis-cross-platform-rc5'],
+    paths: ['.github/workflows/minis-cross-platform-x64.yml'],
+  })
+  expect(minis.jobs['windows-x64']!.if).toBeUndefined()
+  for (const job of ['macos-x64', 'checksums']) {
+    expect(minis.jobs[job]!.if).toBe("github.event_name == 'workflow_dispatch'")
   }
-  const command = workflow.jobs.package.steps.find(step => step.name === 'Validate selected source and adapter support')!.run!
-  expect(command.startsWith('node -e "')).toBe(true)
-  expect(command.endsWith('"')).toBe(true)
-  const script = command.slice('node -e "'.length, -1)
-  const root = mkdtempSync(join(tmpdir(), 'desktop-source-'))
-  try {
-    const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '', GIT_CONFIG_PARAMETERS: '',
-      GIT_CONFIG_COUNT: '0', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined }
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'tag.gpgSign=false', ...args],
-      { cwd: root, env, encoding: 'utf8', stdio: 'pipe' }).trim()
-    git('init', '--initial-branch=master')
-    mkdirSync(join(root, 'apps/desktop/scripts'), { recursive: true })
-    writeFileSync(join(root, 'package.json'), '{"version":"1.0.0"}')
-    writeFileSync(join(root, 'apps/desktop/scripts/desktop-ci-version.mjs'), 'PACKAGE_VERSION_MODE')
-    writeFileSync(join(root, 'apps/desktop/scripts/retain-desktop-ci.ts'), '--check-runner')
-    git('add', '.')
-    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture')
-    const sha = git('rev-parse', 'HEAD')
-    git('tag', 'dsh-v1.0.0')
-    git('tag', 'dsh-v2.0.0')
-    const run = (preset: string, ref: string) => {
-      const result = spawnSync(process.execPath, ['-e', script], {
-        cwd: root, encoding: 'utf8', env: { ...env, DSH_PACKAGING_PRESET: preset, PACKAGE_SOURCE_REF: ref },
-      })
-      expect(result.error).toBeUndefined()
-      expect(result.signal).toBeNull()
-      return result
-    }
-    for (const preset of ['test', 'production']) expect(run(preset, 'master').status).toBe(0)
-    git('checkout', '-b', 'feature/desktop-update')
-    expect(run('test', 'feature/desktop-update').status).toBe(0)
-    expect(run('production', 'feature/desktop-update').status).not.toBe(0)
-    expect(run('test', 'refs/pull/42/head').status).not.toBe(0)
-    expect(run('test', 'refs/heads/feature/desktop-update').status).not.toBe(0)
-    expect(run('unknown', 'feature/desktop-update').status).not.toBe(0)
-    git('checkout', '--detach', sha)
-    for (const ref of [sha, 'master', 'HEAD', 'refs/pull/42/head']) {
-      const result = run('test', ref)
-      expect(result.status).not.toBe(0)
-      expect(result.stderr).toContain('Select a branch in this repository, not a SHA or PR ref')
-    }
-    for (const preset of ['test', 'production']) expect(run(preset, 'dsh-v1.0.0').status).toBe(0)
-    expect(run('test', 'dsh-v2.0.0').status).not.toBe(0)
-    writeFileSync(join(root, 'apps/desktop/scripts/retain-desktop-ci.ts'), 'old archival adapter')
-    expect(run('test', 'dsh-v1.0.0').stderr).toContain('independent Desktop artifact archival support')
-    writeFileSync(join(root, 'apps/desktop/scripts/retain-desktop-ci.ts'), '--check-runner')
-    writeFileSync(join(root, 'apps/desktop/scripts/desktop-ci-version.mjs'), 'old adapter')
-    expect(run('test', 'dsh-v1.0.0').status).not.toBe(0)
-  } finally { rmSync(root, { recursive: true, force: true, maxRetries: 3 }) }
+  expect(minis.permissions.contents).toBe('read')
+})
+
+it('qualifies native Windows packages before recording hashes and uploading separate evidence', () => {
+  const windows = minis.jobs['windows-x64']!
+  expect(windows['runs-on']).toBe('windows-2025')
+  const qualification = windows.steps.findIndex(step => step.run === './apps/desktop/scripts/package-minis-windows-x64.ps1')
+  const hashes = windows.steps.findIndex(step => step.name === 'Record qualified Windows installer hashes')
+  expect(qualification).toBeGreaterThanOrEqual(0)
+  expect(windows.steps[qualification]!.shell).toBe('pwsh')
+  expect(hashes).toBeGreaterThan(qualification)
+  expect(windows.steps[hashes]!.shell).toBe('pwsh')
+  expect(windows.steps[hashes]!.run).toContain('Get-FileHash')
+  const uploads = windows.steps.flatMap((step, index) => step.uses?.startsWith('actions/upload-artifact@') ? [{ step, index }] : [])
+  expect(uploads).toHaveLength(2)
+  for (const { step, index } of uploads) {
+    expect(index).toBeGreaterThan(hashes)
+    expect(step.if).toBeUndefined()
+    expect(step.with?.['if-no-files-found']).toBe('error')
+  }
+  expect(uploads[0]!.step.with?.path).toBe([
+    '.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe',
+    '.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.zip',
+    '',
+  ].join('\n'))
+  expect(uploads[1]!.step.with?.path).toContain('build-evidence.json')
+  expect(uploads[1]!.step.with?.path).toContain('windows-package-candidate.json')
 })

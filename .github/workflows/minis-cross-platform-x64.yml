@@ -2,6 +2,9 @@ name: Minis rc.5 cross-platform x64 packages
 
 on:
   workflow_dispatch:
+  push:
+    branches: [integrate/minis-cross-platform-rc5]
+    paths: [.github/workflows/minis-cross-platform-x64.yml]
 
 permissions:
   contents: read
@@ -20,6 +23,7 @@ env:
 jobs:
   macos-x64:
     name: Minis rc.5 macOS x64
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 180
     steps:
@@ -93,6 +97,34 @@ jobs:
         shell: pwsh
         run: ./apps/desktop/scripts/package-minis-windows-x64.ps1
 
+      - name: Record qualified Windows installer hashes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $directory = '.artifacts/desktop-windows'
+          $names = @('DeepSeek-Harness-windows-x64.exe', 'DeepSeek-Harness-windows-x64.zip')
+          $packages = @($names | ForEach-Object {
+            $file = Get-Item -LiteralPath (Join-Path $directory $_)
+            if ($file.Length -le 0) { throw "Empty installer: $($file.Name)" }
+            @{
+              name = $file.Name
+              bytes = $file.Length
+              sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+          })
+          $packages | ForEach-Object { "$($_.sha256)  $($_.name)" } |
+            Set-Content -LiteralPath (Join-Path $directory 'SHA256SUMS.Windows') -Encoding ascii
+          @{
+            sourceCommit = $env:GITHUB_SHA
+            runId = $env:GITHUB_RUN_ID
+            runAttempt = $env:GITHUB_RUN_ATTEMPT
+            version = '0.2.2-rc.5'
+            platform = 'win32-x64'
+            qualification = 'package-minis-windows-x64.ps1 completed successfully'
+            packages = $packages
+          } | ConvertTo-Json -Depth 4 |
+            Set-Content -LiteralPath (Join-Path $directory 'build-evidence.json') -Encoding utf8
+
       - uses: actions/upload-artifact@v4
         with:
           name: minis-0.2.2-rc.5-windows-x64-${{ github.sha }}
@@ -103,8 +135,19 @@ jobs:
           retention-days: 14
           compression-level: '0'
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minis-0.2.2-rc.5-windows-x64-evidence-${{ github.sha }}
+          path: |
+            .artifacts/desktop-windows/SHA256SUMS.Windows
+            .artifacts/desktop-windows/build-evidence.json
+            .artifacts/desktop-windows/windows-package-candidate.json
+          if-no-files-found: error
+          retention-days: 14
+
   checksums:
     name: Cross-platform package checksums
+    if: github.event_name == 'workflow_dispatch'
     needs: [macos-x64, windows-x64]
     runs-on: ubuntu-24.04
     steps:
