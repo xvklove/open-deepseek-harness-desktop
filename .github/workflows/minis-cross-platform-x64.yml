@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [integrate/minis-cross-platform-rc5]
-    paths: [.github/workflows/minis-cross-platform-x64.yml]
+    paths:
+      - .github/workflows/minis-cross-platform-x64.yml
+      - apps/desktop/plugins/minis-turn-recovery/runtime.test.mjs
 
 permissions:
   contents: read

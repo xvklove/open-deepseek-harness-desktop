@@ -33,11 +33,14 @@ it.each(['macos', 'windows'])('%s packaging checks out the selected manual workf
   expect(checkout.with?.['persist-credentials']).toBe(false)
 })
 
-it('limits automatic Minis qualification to pushes of the integration workflow', () => {
+it('limits automatic Minis qualification to integration workflow and packaged-runtime test pushes', () => {
   expect(minis.on).toHaveProperty('workflow_dispatch')
   expect(minis.on.push).toEqual({
     branches: ['integrate/minis-cross-platform-rc5'],
-    paths: ['.github/workflows/minis-cross-platform-x64.yml'],
+    paths: [
+      '.github/workflows/minis-cross-platform-x64.yml',
+      'apps/desktop/plugins/minis-turn-recovery/runtime.test.mjs',
+    ],
   })
   expect(minis.jobs['windows-x64']!.if).toBeUndefined()
   for (const job of ['macos-x64', 'checksums']) {

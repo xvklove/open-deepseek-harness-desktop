@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write apps/desktop/README.md
 /open-deepseek-harness-desktop:
-  en: 689233b499caffef
-  zh: 77b7768a843d5470
+  en: 33faac688e8ba279
+  zh: 02c564b0daaf43a1
 /open-deepseek-harness-desktop/runtime-and-session-compatibility:
   en: de135a1ada492b48
   zh: d9f3fbed46064e75

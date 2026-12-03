@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-构建 rc.5 Minis 版本时，在已安装 Xcode Command Line Tools 的 Intel Mac 上运行 `sh apps/desktop/scripts/package-minis-macos-x64.sh`，或在 Windows x64 上运行 `pwsh -File apps/desktop/scripts/package-minis-windows-x64.ps1`。两者均使用 Node 24.22.1 与 pnpm 11.28.5。手动运行 `minis-cross-platform-x64.yml` 工作流时，会使用原生 runner 构建两个平台；将该工作流文件推送到 `integrate/minis-cross-platform-rc5` 时，仅构建 Windows。工作流保存安装包和验证记录，不发布 Release。
+构建 rc.5 Minis 版本时，在已安装 Xcode Command Line Tools 的 Intel Mac 上运行 `sh apps/desktop/scripts/package-minis-macos-x64.sh`，或在 Windows x64 上运行 `pwsh -File apps/desktop/scripts/package-minis-windows-x64.ps1`。两者均使用 Node 24.22.1 与 pnpm 11.28.5。手动运行 `minis-cross-platform-x64.yml` 工作流时，会使用原生 runner 构建两个平台；将该工作流或其打包运行时恢复测试的变更推送到 `integrate/minis-cross-platform-rc5` 时，仅构建 Windows。工作流保存安装包和验证记录，不发布 Release。
 
 预装的 [Minis 兼容插件](plugins/minis-turn-recovery/README.zh.md) 提供 `minis` Responses 路由、`Minis/1.0` User-Agent、默认输出预算为 131072 token 的 `gpt-6.1-sol` 模型和长历史恢复。凭据仍通过普通提供方设置的 `MINIS_API_KEY` 保存，安装包不含 API 密钥。用户 Profile 与 home 补丁继续具有更高优先级。桌面子进程默认设置 `REA_MCP_TOOL_CATALOG_PROFILE=hot-cold`，让单独安装的 REA 使用其原生按需工具清单；进程环境或 MCP `env` 中的显式配置仍可覆盖此默认值，迁移时应将旧的显式 `full` 改成 `hot-cold`。安装包不携带 REA，也不携带本机可执行文件路径。
 

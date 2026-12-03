@@ -8,9 +8,9 @@ import * as recovery from './index.js'
 // The terminal adapter is synthetic: no credentials, network or live sessions.
 if (!process.env.DSH_INSTALL_DIR) throw new Error('DSH_INSTALL_DIR is required for runtime integration tests')
 const require = createRequire(pathToFileURL(process.env.DSH_INSTALL_DIR + '/package.json'))
-const { Context } = await import(require.resolve('@deepseek-ai/cordis'))
-const { LlmRuntime, LlmAdapter, markAgentLoopRequest } = await import(require.resolve('@deepseek-ai/dsh-llm'))
-const { deepFreeze } = await import(require.resolve('@deepseek-ai/dsh-util-values'))
+const { Context } = await import(pathToFileURL(require.resolve('@deepseek-ai/cordis')).href)
+const { LlmRuntime, LlmAdapter, markAgentLoopRequest } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-llm')).href)
+const { deepFreeze } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-util-values')).href)
 
 const user = text => ({ role: 'user', content: [{ type: 'text', text }] })
 const assistant = text => ({ role: 'assistant', source: { kind: 'model', provider: 'minis', model: 'test-model' }, content: [{ type: 'text', text }] })
