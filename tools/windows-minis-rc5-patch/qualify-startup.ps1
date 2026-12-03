@@ -23,7 +23,6 @@ $script:ManifestSha256 = $null
 $script:OriginalPluginVersions = @()
 $script:OriginalMarkerVersions = @{}
 $script:Failure = $null
-$script:CleanupComplete = $false
 
 function Get-FullPath([string]$Path) {
   if (-not [System.IO.Path]::IsPathRooted($Path)) { $Path = Join-Path (Get-Location) $Path }
@@ -106,15 +105,95 @@ function Invoke-InstallerProcessGuard([ValidateSet('inspect', 'stop')][string]$A
   return Invoke-ShortProcess $info "process-guard-$Action" 120000
 }
 
+function Get-DesktopDescendantProcesses {
+  if ($script:AppProcess.HasExited) { return @() }
+  $snapshot = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop)
+  $root = @($snapshot | Where-Object { $_.ProcessId -eq $script:AppProcess.Id })
+  if ($root.Count -ne 1 -or [Math]::Abs($root[0].CreationDate.ToUniversalTime().Ticks - $script:AppProcess.StartTime.ToUniversalTime().Ticks) -gt 9) {
+    throw 'Desktop process identity changed before descendant capture.'
+  }
+  $owned = @{ ([int]$root[0].ProcessId) = $root[0] }
+  $children = [System.Collections.Generic.List[object]]::new()
+  $changed = $true
+  while ($changed) {
+    $changed = $false
+    foreach ($entry in $snapshot) {
+      $parent = $owned[[int]$entry.ParentProcessId]
+      if ($owned.ContainsKey([int]$entry.ProcessId) -or $null -eq $parent -or $entry.CreationDate -lt $parent.CreationDate) { continue }
+      $owned[[int]$entry.ProcessId] = $entry
+      $children.Add($entry)
+      $changed = $true
+    }
+  }
+  $handles = [System.Collections.Generic.List[object]]::new()
+  try {
+    foreach ($entry in $children) {
+      $process = $null
+      try {
+        $process = [System.Diagnostics.Process]::GetProcessById([int]$entry.ProcessId)
+        $null = $process.Handle
+        if ([Math]::Abs($process.StartTime.ToUniversalTime().Ticks - $entry.CreationDate.ToUniversalTime().Ticks) -gt 9) {
+          $process.Dispose()
+          continue
+        }
+        $handles.Add($process)
+      } catch [System.ArgumentException] {
+        # A captured descendant may exit before its process handle is opened.
+        if ($null -ne $process) { $process.Dispose() }
+      } catch {
+        if ($null -ne $process) {
+          $exited = $process.HasExited
+          $process.Dispose()
+          if ($exited) { continue }
+        }
+        throw
+      }
+    }
+    return $handles.ToArray()
+  } catch {
+    foreach ($process in $handles) { $process.Dispose() }
+    throw
+  }
+}
+
 function Stop-InstalledDesktop {
   if ($null -eq $script:AppProcess) { return }
-  Invoke-InstallerProcessGuard stop | Out-Null
-  if (-not $script:AppProcess.HasExited -and -not $script:AppProcess.WaitForExit(30000)) {
+  $descendants = @(Get-DesktopDescendantProcesses)
+  try {
     Invoke-InstallerProcessGuard stop | Out-Null
+    if (-not $script:AppProcess.HasExited -and -not $script:AppProcess.WaitForExit(30000)) {
+      throw 'Installed desktop process did not exit after the precise process guard.'
+    }
+    # The installation guard excludes external tools such as Git; retain their
+    # process handles before shutdown so PID reuse cannot select another root.
+    foreach ($process in $descendants) {
+      if ($process.HasExited) { continue }
+      try { $process.Kill($true) } catch [System.InvalidOperationException] {
+        if (-not $process.HasExited) { throw }
+      }
+      if (-not $process.WaitForExit(30000)) { throw 'A captured desktop descendant remained after termination.' }
+    }
+  } finally {
+    foreach ($process in $descendants) { $process.Dispose() }
   }
-  if (-not $script:AppProcess.HasExited) { throw 'Installed desktop process did not exit after the precise process guard.' }
   $script:AppProcess.Dispose()
   $script:AppProcess = $null
+}
+
+function Remove-StartupFixture {
+  if ($null -eq $script:PrivateRoot) { return }
+  $deadline = [DateTime]::UtcNow.AddSeconds(15)
+  while ($true) {
+    try {
+      Remove-Item -LiteralPath $script:PrivateRoot -Recurse -Force -ErrorAction Stop
+      $script:PrivateRoot = $null
+      return
+    } catch [System.IO.IOException] {
+      if ([DateTime]::UtcNow -ge $deadline) { throw }
+      # All owned processes have exited; wait only for Windows file-handle release.
+      Start-Sleep -Milliseconds 200
+    }
+  }
 }
 
 function Get-HarnessLog {
@@ -223,8 +302,12 @@ function Assert-ProfileMarkers([object]$Manifest, [bool]$AllowRecovery, [string]
 function Invoke-PatchLauncher([string]$Name) {
   $launcher = Join-Path $script:Patch $Name
   if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw "Missing patch launcher: $launcher" }
-  $command = 'call "{0}" "{1}" "{2}"' -f $launcher, $script:Install, $script:ProfileHome
-  $info = New-SanitizedStartInfo $env:ComSpec @('/d', '/c', $command) $script:Patch $true
+  foreach ($value in @($launcher, $script:Install, $script:ProfileHome)) {
+    if ($value -match '["\r\n]') { throw 'Patch launcher paths contain invalid command-line characters.' }
+  }
+  $info = New-SanitizedStartInfo $env:ComSpec @() $script:Patch $true
+  # cmd.exe parses its own command string, rather than CommandLineToArgvW quoting.
+  $info.Arguments = '/d /v:off /s /c ""{0}" "{1}" "{2}""' -f $launcher, $script:Install, $script:ProfileHome
   Invoke-ShortProcess $info ([System.IO.Path]::GetFileNameWithoutExtension($Name)) | Out-Null
 }
 
@@ -268,6 +351,10 @@ try {
   }
   if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { throw 'RUNNER_TEMP is required.' }
   $runnerTemp = Get-FullPath $env:RUNNER_TEMP
+  $installPrefix = $runnerTemp.TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+  if (-not $script:Install.StartsWith($installPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Startup qualification requires a disposable installation under RUNNER_TEMP.'
+  }
   $script:PrivateRoot = Join-Path $runnerTemp ('dsh-minis-startup-' + [Guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $script:PrivateRoot -Force | Out-Null
   New-Item -ItemType Directory -Path (Join-Path $script:PrivateRoot 'temp') -Force | Out-Null
@@ -283,6 +370,7 @@ try {
   $patchManifest = Read-JsonFile (Join-Path $script:Patch 'manifest.json')
   if ($patchManifest.schema -ne 'open-dsh/windows-minis-rc5-patch/v1' -or @($patchManifest.files).Count -ne 9) { throw 'Patch manifest schema or file count is invalid.' }
 
+  Invoke-InstallerProcessGuard inspect | Out-Null
   $script:Phase = 'original-startup'
   $originalManifest = Read-JsonFile (Join-Path $script:Install 'resources/bundled-plugins/manifest.json')
   $script:OriginalPluginVersions = @($originalManifest.plugins | ForEach-Object {
@@ -334,7 +422,7 @@ try {
   Stop-InstalledDesktop
   Wait-ProfileUnlocked
   Write-Diagnostic 'patched-harness.log' (Get-HarnessLog)
-  $script:CleanupComplete = $true
+  Remove-StartupFixture
   Write-Evidence $true
   Write-Output ("Windows startup qualification passed. Evidence: {0}" -f $script:Evidence)
   exit 0
@@ -344,16 +432,14 @@ try {
   try {
     Stop-InstalledDesktop
     Wait-ProfileUnlocked
-    $script:CleanupComplete = $true
+    Remove-StartupFixture
   } catch { $script:Failure += "; cleanup: $($_.Exception.Message)" }
   try { Write-Diagnostic 'failure.log' $script:Failure } catch { $script:Failure += "; diagnostic write: $($_.Exception.Message)" }
   try { Write-Evidence $false } catch { Write-Warning "Evidence write failed: $($_.Exception.Message)" }
   Write-Error ("Windows startup qualification failed: {0}" -f (Redact $script:Failure))
   exit 1
 } finally {
-  if ($null -ne $script:PrivateRoot -and $script:CleanupComplete) {
-    Remove-Item -LiteralPath $script:PrivateRoot -Recurse -Force -ErrorAction Stop
-  } elseif ($null -ne $script:PrivateRoot) {
+  if ($null -ne $script:PrivateRoot) {
     Write-Warning "Preserved startup fixture after incomplete cleanup: $($script:PrivateRoot)"
   }
 }

@@ -23,7 +23,7 @@ python3 tools/windows-minis-rc5-patch/make-package.py --base ORIGINAL.zip --targ
 node --test tools/windows-minis-rc5-patch/patch.test.mjs
 ```
 
-[Native Windows qualification](../../.github/workflows/windows-minis-rc5-patch.yml) downloads the pinned distributions, tests failure handling, reconstructs real files, runs packaged Electron and recovery probes, and exercises original-to-patched Desktop startup in a disposable Profile. The final archive includes successful qualification JSON and checksums. Recovery tests simulate upstream responses; real long-session server behavior is a separate observation.
+[Native Windows qualification](../../.github/workflows/windows-minis-rc5-patch.yml) downloads the pinned distributions, tests failure handling, reconstructs real files, runs packaged Electron and recovery probes, and exercises original-to-patched Desktop startup in a disposable Profile. The startup fixture captures owned descendant process handles before shutdown, waits for external tools to exit, and retains the primary failure if cleanup is incomplete. CMD launchers receive native command-string quoting for paths containing spaces and non-ASCII characters. The final archive includes successful qualification JSON and checksums. Recovery tests simulate upstream responses; real long-session server behavior is a separate observation.
 
 ```sh
 python3 tools/windows-minis-rc5-patch/make-package.py --evidence FILE_QUALIFICATION.json STARTUP_QUALIFICATION.json

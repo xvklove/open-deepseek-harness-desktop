@@ -23,7 +23,7 @@ python3 tools/windows-minis-rc5-patch/make-package.py --base ORIGINAL.zip --targ
 node --test tools/windows-minis-rc5-patch/patch.test.mjs
 ```
 
-[原生 Windows 资格验证](../../.github/workflows/windows-minis-rc5-patch.yml)下载固定的发行包，测试失败处理、重建真实文件、运行打包后的 Electron 和恢复探针，并在一次性 Profile 中执行原版到补丁版的桌面启动。最终归档包含成功的资格验证 JSON 和校验和。恢复测试模拟上游响应，真实长会话的服务端行为需要另外观察。
+[原生 Windows 资格验证](../../.github/workflows/windows-minis-rc5-patch.yml)下载固定的发行包，测试失败处理、重建真实文件、运行打包后的 Electron 和恢复探针，并在一次性 Profile 中执行原版到补丁版的桌面启动。启动测试在关闭前保存所属子进程的句柄，等待外部工具退出，并在清理未完成时保留最初的失败原因。CMD 启动器使用原生命令字符串引号，支持含空格和非 ASCII 字符的路径。最终归档包含成功的资格验证 JSON 和校验和。恢复测试模拟上游响应，真实长会话的服务端行为需要另外观察。
 
 ```sh
 python3 tools/windows-minis-rc5-patch/make-package.py --evidence FILE_QUALIFICATION.json STARTUP_QUALIFICATION.json
