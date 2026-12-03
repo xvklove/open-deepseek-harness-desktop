@@ -211,16 +211,17 @@ function Assert-HarnessStartupHealthy([string]$LogText) {
   }
 }
 
-function Test-DesktopReady([string]$LogText, [bool]$RequireFirstStart) {
+function Test-DesktopReady([string]$LogText, [ValidateSet('first-start', 'upgrade')][string]$CommitKind) {
   $web = $LogText -match '(?m)^\[[^\r\n]+\] \[harness-stdout\] \[info\] dsh web: http://127\.0\.0\.1:\d+(?:/[^\r\n]*)?\r?$'
   $client = $LogText -match '(?m)^\[[^\r\n]+\] \[desktop-startup\] \[info\] client ready\r?$'
   $events = $LogText -match '(?m)^\[[^\r\n]+\] \[desktop-startup\] \[info\] event-dispatch is ready\r?$'
-  $first = -not $RequireFirstStart -or $LogText -match '(?m)^\[[^\r\n]+\] \[desktop-startup\] \[info\] First-start bundled plugin preparation committed after normal readiness\.\r?$'
-  if ($first) { $script:FirstStartCommitted = $true }
-  return $web -and $client -and $events -and $first
+  $message = if ($CommitKind -eq 'first-start') { 'First-start bundled plugin preparation' } else { 'Bundled preset upgrade' }
+  $committed = $LogText -match ('(?m)^\[[^\r\n]+\] \[desktop-startup\] \[info\] ' + [regex]::Escape($message) + ' committed after normal readiness\.\r?$')
+  if ($committed -and $CommitKind -eq 'first-start') { $script:FirstStartCommitted = $true }
+  return $web -and $client -and $events -and $committed
 }
 
-function Start-Desktop([bool]$RequireFirstStart) {
+function Start-Desktop([ValidateSet('first-start', 'upgrade')][string]$CommitKind) {
   $exe = Join-Path $script:Install 'Open DeepSeek Harness Desktop.exe'
   $info = New-SanitizedStartInfo $exe @("--dsh-package-smoke-root=$($script:AppData)") $script:Install $false
   $script:AppProcess = [System.Diagnostics.Process]::Start($info)
@@ -233,7 +234,7 @@ function Start-Desktop([bool]$RequireFirstStart) {
     }
     $log = Get-HarnessLog
     Assert-HarnessStartupHealthy $log
-    if (Test-DesktopReady $log $RequireFirstStart) { return }
+    if (Test-DesktopReady $log $CommitKind) { return }
   }
   throw 'Desktop did not reach web/client/event-dispatch readiness within 480 seconds.'
 }
@@ -376,7 +377,7 @@ try {
   $script:OriginalPluginVersions = @($originalManifest.plugins | ForEach-Object {
     [ordered]@{ packageName = [string]$_.packageName; version = [string]$_.version }
   })
-  Start-Desktop $true
+  Start-Desktop 'first-start'
   $script:OriginalReady = $true
   Stop-InstalledDesktop
   Wait-ProfileUnlocked
@@ -401,7 +402,7 @@ try {
     if ($match.Count -ne 1 -or [string]$match[0].version -ne $original.version) { throw "Original bundled plugin version changed: $($original.packageName)" }
   }
   $script:OriginalVersionsPreserved = $true
-  Start-Desktop $true
+  Start-Desktop 'upgrade'
   $script:PatchedReady = $true
   $recoveryEntry = @($patchedManifest.plugins | Where-Object { $_.packageName -eq '@local/minis-turn-recovery' })
   if ($recoveryEntry.Count -ne 1) { throw 'Patched manifest has no unique Minis recovery entry.' }

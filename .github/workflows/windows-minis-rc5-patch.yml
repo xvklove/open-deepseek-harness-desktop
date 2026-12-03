@@ -39,6 +39,7 @@ jobs:
           $tokens = $null
           [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'tools/windows-minis-rc5-patch/qualify-startup.ps1'), [ref]$tokens, [ref]$parseErrors)
           if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
+          & ./tools/windows-minis-rc5-patch/qualify-startup-readiness.test.ps1
       - name: Fetch the exact original and qualified Minis distributions
         shell: pwsh
         run: |
