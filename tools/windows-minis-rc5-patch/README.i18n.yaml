@@ -1,0 +1,13 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write tools/windows-minis-rc5-patch/README.md
+/windows-rc-5-minis-patch:
+  en: da217564b1dce208
+  zh: 67f5ae6010899637
+/windows-rc-5-minis-patch/compatibility-and-recovery:
+  en: 902d1f90ed20ee43
+  zh: 98574cba5b4ecde4
+/windows-rc-5-minis-patch/build-and-qualification:
+  en: 0d96978eee48a0e3
+  zh: 3c522258e3d6ddcb

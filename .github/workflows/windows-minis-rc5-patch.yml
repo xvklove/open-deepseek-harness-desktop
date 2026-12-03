@@ -1,0 +1,102 @@
+name: Minis rc.5 Windows installed-version patch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [integrate/minis-cross-platform-rc5]
+    paths:
+      - .github/workflows/windows-minis-rc5-patch.yml
+      - tools/windows-minis-rc5-patch/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minis-rc5-installed-patch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DSH_TELEMETRY_DISABLED: '1'
+      DSH_BUNDLED_PLUGINS_REFRESH: '0'
+      NO_PROXY: 127.0.0.1,localhost,::1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.1'
+          architecture: x64
+      - name: Parse the native startup qualification script
+        shell: pwsh
+        run: |
+          $parseErrors = $null
+          $tokens = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'tools/windows-minis-rc5-patch/qualify-startup.ps1'), [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
+      - name: Fetch the exact original and qualified Minis distributions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force .artifacts/windows-minis-patch/baseline | Out-Null
+          New-Item -ItemType Directory -Force .artifacts/desktop-windows-ci | Out-Null
+          gh release download odsh-v0.2.2-rc.5 --repo flaqai/open-deepseek-harness-desktop --pattern DeepSeek-Harness-windows-x64.zip --dir .artifacts/windows-minis-patch/baseline
+          if ($LASTEXITCODE -ne 0) { throw 'Original distribution download failed.' }
+          gh release download v0.2.2-rc.5-minis --repo xvklove/open-deepseek-harness-desktop --pattern DeepSeek-Harness-windows-x64.zip --dir .artifacts/desktop-windows-ci
+          if ($LASTEXITCODE -ne 0) { throw 'Qualified Minis distribution download failed.' }
+      - name: Reconstruct and independently verify the nine-file patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/windows-minis-rc5-patch/make-package.py
+          if ($LASTEXITCODE -ne 0) { throw 'Patch package build failed.' }
+          node --test tools/windows-minis-rc5-patch/patch.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Patch negative-control tests failed.' }
+      - name: Exercise the actual original binaries on native Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:MINIS_PATCH_TEST_INSTALL = Join-Path $env:RUNNER_TEMP 'Minis 原版 App'
+          $env:MINIS_PATCH_TEST_HOME = Join-Path $env:RUNNER_TEMP 'Minis 用户 数据'
+          python -c "import os,zipfile; zipfile.ZipFile('.artifacts/windows-minis-patch/baseline/DeepSeek-Harness-windows-x64.zip').extractall(os.environ['MINIS_PATCH_TEST_INSTALL'])"
+          if ($LASTEXITCODE -ne 0) { throw 'Original ZIP extraction failed.' }
+          node tools/windows-minis-rc5-patch/qualify.mjs "$env:MINIS_PATCH_TEST_INSTALL" "$env:MINIS_PATCH_TEST_HOME" .artifacts/windows-minis-patch/final/package .artifacts/windows-minis-patch/qualification-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Native patch qualification failed.' }
+      - name: Start the original Profile and install recovery through the patched Desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./tools/windows-minis-rc5-patch/qualify-startup.ps1 -InstallDirectory (Join-Path $env:RUNNER_TEMP 'Minis 原版 App') -PatchPackage .artifacts/windows-minis-patch/final/package -EvidencePath .artifacts/windows-minis-patch/startup-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Native Profile upgrade qualification failed.' }
+      - name: Include successful qualification evidence and seal the delivery archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python tools/windows-minis-rc5-patch/make-package.py --evidence .artifacts/windows-minis-patch/qualification-evidence.json .artifacts/windows-minis-patch/startup-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Qualified patch archive finalization failed.' }
+      - name: Preserve native startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minis-rc5-patch-diagnostics-${{ github.sha }}
+          path: |
+            .artifacts/windows-minis-patch/qualify-startup-diagnostics-*/
+            .artifacts/windows-minis-patch/qualification-evidence.json
+            .artifacts/windows-minis-patch/startup-evidence.json
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minis-rc5-windows-installed-patch-${{ github.sha }}
+          path: |
+            .artifacts/windows-minis-patch/final/DeepSeek-Harness-Minis-rc.5-Windows-x64-Patch.zip
+            .artifacts/windows-minis-patch/qualification-evidence.json
+            .artifacts/windows-minis-patch/startup-evidence.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: '0'
